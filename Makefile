@@ -1,4 +1,4 @@
-# Build sensord and its boot test for QNX 8.0 (source qnxsdp-env.sh first).
+# Build sensord, gatewayd and their boot tests for QNX 8.0 (source qnxsdp-env.sh first).
 #   make                 # x86_64
 #   make ARCH=aarch64le
 ARCH    ?= x86_64
@@ -10,8 +10,8 @@ CFLAGS  := -std=gnu11 -O2 -Wall -Wextra -Werror -Wconversion -Wshadow \
            -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE
 LDFLAGS := -pie -Wl,-z,relro,-z,now,-z,noexecstack
 
-BINS  := $(OUT)/sensord
-TESTS := $(OUT)/tests/sensord_test
+BINS  := $(OUT)/sensord $(OUT)/gatewayd
+TESTS := $(OUT)/tests/sensord_test $(OUT)/tests/gatewayd_test
 
 .PHONY: all clean
 all: $(BINS) $(TESTS)
@@ -19,6 +19,15 @@ all: $(BINS) $(TESTS)
 $(OUT)/sensord: src/sensord/sensord.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lc
+
+# Sockets live in libsocket on QNX (io-sock).
+$(OUT)/gatewayd: src/gatewayd/gatewayd.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lsocket
+
+$(OUT)/tests/gatewayd_test: tests/qnx/gatewayd_test.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lsocket
 
 $(OUT)/tests/%: tests/qnx/%.c
 	@mkdir -p $(@D)

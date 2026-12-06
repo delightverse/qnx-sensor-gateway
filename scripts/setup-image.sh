@@ -42,14 +42,19 @@ if (( clean )); then
   exit 0
 fi
 
-bin=$repo/out/$arch/sensord
-[[ -x $bin ]] || die "$bin not found: run 'make ARCH=$arch' first"
+out=$repo/out/$arch
+for b in sensord gatewayd; do
+  [[ -x $out/$b ]] || die "$out/$b not found: run 'make ARCH=$arch' first"
+done
 
-prepend "$snippets/system_files.custom" "[perms=755] bin/sensord=$bin"
+prepend "$snippets/system_files.custom" "[perms=755] bin/sensord=$out/sensord
+[perms=755] bin/gatewayd=$out/gatewayd"
 prepend "$snippets/post_start.custom" 'echo "---> Starting sensord"
 /system/bin/sensord &
-waitfor /dev/sensor/temp 5'
+waitfor /dev/sensor/temp 5
+echo "---> Starting gatewayd"
+/system/bin/gatewayd &'
 
 echo "Building image in $project ..."
 (cd "$project" && mkqnximage --build >/dev/null)
-echo "Image ready: sensord starts at boot and serves /dev/sensor/temp."
+echo "Image ready: sensord (/dev/sensor/temp) and gatewayd (port 8080) start at boot."
