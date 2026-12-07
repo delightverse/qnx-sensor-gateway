@@ -1,0 +1,11 @@
+# Release policy for qnx-sensor-gateway, enforced in CI by qnx-security-pipeline.
+# A release is blocked by any known-exploited vulnerability, any secret baked into the
+# image, and any hardening finding rated high or above.
+
+[gate]
+fail_on = "kev"
+fail_on_secrets = true
+fail_on_hardening = "high"
+
+[vex]
+files = ["qsp-vex.json"]    # triage decisions, reviewed like code

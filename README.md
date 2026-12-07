@@ -6,7 +6,7 @@ A QNX 8.0 sensor gateway, built, boot-tested and audited with
 It is a small but complete QNX product, used to show the pipeline on someone
 else's code and image, the way a team would adopt it.
 
-> Work in progress: stage 2 of 6 (sensor resource manager and network gateway).
+> Work in progress: stage 4 of 6 (CI with the pipeline's GitHub Action).
 
 ## What it shows on QNX
 
@@ -46,6 +46,25 @@ scripts/setup-image.sh ~/qnx/vms/gateway-x86           # add both to an image pr
 
 For aarch64: `make ARCH=aarch64le`, `scripts/setup-image.sh <project> aarch64le`, and
 `QSP_QEMU_TARGET=aarch64` for the boot test.
+
+## Continuous integration
+
+Every push builds the product for x86_64 and aarch64le, creates a fresh image from
+[`image/<arch>.options`](image), boot-tests it on QNX in QEMU, and audits it with the
+[qnx-security-pipeline GitHub Action](https://github.com/delightverse/qnx-security-pipeline)
+(pinned by commit) against [`qsp-policy.toml`](qsp-policy.toml): known-exploited
+vulnerabilities, secrets in the image, or high-severity hardening findings block the
+release. Triage decisions live in [`qsp-vex.json`](qsp-vex.json). Reports are kept as
+build artifacts for 90 days.
+
+The QNX job runs on a self-hosted runner that holds the QNX licence, and never for pull
+requests.
+
+To build an image locally the same way:
+
+```sh
+make ARCH=x86_64 && scripts/make-image.sh ~/qnx/vms/gateway-x86 x86_64
+```
 
 ## License
 

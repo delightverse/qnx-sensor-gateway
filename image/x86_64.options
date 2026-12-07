@@ -1,0 +1,4 @@
+# mkqnximage options for the product image, one per line (read by scripts/make-image.sh).
+# v1: QNX's demo defaults, unchanged.
+--type=qemu
+--arch=x86_64

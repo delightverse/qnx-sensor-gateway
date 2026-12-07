@@ -1,0 +1,83 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    name: Shell scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: shellcheck scripts/*.sh
+
+  qnx:
+    name: Build, boot-test and audit (${{ matrix.arch }})
+    # Runs on the maintainer's machine, which holds the QNX licence. Never for pull
+    # requests: a fork's pull request must not run code on a self-hosted runner.
+    if: github.event_name != 'pull_request'
+    needs: scripts
+    runs-on: [self-hosted, linux, qnx]
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 1          # one QEMU at a time on the runner
+      matrix:
+        arch: [x86_64, aarch64le]
+    env:
+      QNX_SDP: ${{ vars.QNX_SDP }}
+      ARCH: ${{ matrix.arch }}
+      IMAGE: ${{ github.workspace }}/out/image-${{ matrix.arch }}  # out/ is cleaned by checkout
+      OUT: ${{ github.workspace }}/out/ci-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The pipeline's scripts, at the same commit as the action used below.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: delightverse/qnx-security-pipeline
+          ref: 9d3195fda6a82a1069c9c05f03f2239d57e0115f
+          path: qsp
+      - name: Build with qcc
+        run: |
+          source "$QNX_SDP/qnxsdp-env.sh"
+          make ARCH="$ARCH"
+      - name: Create the product image
+        run: |
+          source "$QNX_SDP/qnxsdp-env.sh"
+          rm -rf "$IMAGE"
+          scripts/make-image.sh "$IMAGE" "$ARCH"
+      - name: Boot-test on QNX 8.0 in QEMU
+        run: |
+          source "$QNX_SDP/qnxsdp-env.sh"
+          if [[ $ARCH == aarch64le ]]; then export QSP_QEMU_TARGET=aarch64 QSP_BOOT_TIMEOUT=900; fi
+          QSP_OUT="$OUT" qsp/scripts/boot-test.sh "$IMAGE" "out/$ARCH/tests/"*
+      - name: Audit and release gate
+        uses: delightverse/qnx-security-pipeline@9d3195fda6a82a1069c9c05f03f2239d57e0115f
+        with:
+          sdp: ${{ vars.QNX_SDP }}
+          image-project: ${{ env.IMAGE }}
+          output-dir: ${{ env.OUT }}
+          policy: qsp-policy.toml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qnx-${{ matrix.arch }}
+          path: |
+            ${{ env.OUT }}/report.html
+            ${{ env.OUT }}/report.json
+            ${{ env.OUT }}/sbom.cdx.json
+            ${{ env.OUT }}/qsp.sarif
+            ${{ env.OUT }}/boot-console.log
+            ${{ env.OUT }}/boot-test.json
+            ${{ env.OUT }}/boot-test.xml
+          if-no-files-found: warn
+          retention-days: 90
