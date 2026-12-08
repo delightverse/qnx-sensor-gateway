@@ -11,7 +11,7 @@ CFLAGS  := -std=gnu11 -O2 -Wall -Wextra -Werror -Wconversion -Wshadow \
 LDFLAGS := -pie -Wl,-z,relro,-z,now,-z,noexecstack
 
 BINS  := $(OUT)/sensord $(OUT)/gatewayd
-TESTS := $(OUT)/tests/sensord_test $(OUT)/tests/gatewayd_test
+TESTS := $(OUT)/tests/sensord_test $(OUT)/tests/gatewayd_test $(OUT)/tests/hardening_test
 
 .PHONY: all clean
 all: $(BINS) $(TESTS)
@@ -25,7 +25,7 @@ $(OUT)/gatewayd: src/gatewayd/gatewayd.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lsocket
 
-$(OUT)/tests/gatewayd_test: tests/qnx/gatewayd_test.c
+$(OUT)/tests/gatewayd_test $(OUT)/tests/hardening_test: $(OUT)/tests/%: tests/qnx/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lsocket
 
