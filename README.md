@@ -11,7 +11,7 @@ A QNX 8.0 sensor gateway, built, boot-tested and audited with
 It is a small but complete QNX product, used to show the pipeline on someone
 else's code and image, the way a team would adopt it.
 
-> Work in progress: stage 5 of 6 (hardened image that passes the release gate).
+> The product test for qnx-security-pipeline: built, boot-tested, hardened and released with it.
 
 ## What it shows on QNX
 
@@ -79,7 +79,7 @@ Every push builds the product for x86_64 and aarch64le, creates a fresh hardened
 and audits the image that would ship with the
 [qnx-security-pipeline GitHub Action](https://github.com/delightverse/qnx-security-pipeline)
 (pinned by commit) against [`qsp-policy.toml`](qsp-policy.toml): known-exploited
-vulnerabilities, secrets in the image, or high-severity hardening findings block the
+vulnerabilities, secrets in the image, or hardening findings rated medium or worse block the
 release. Triage decisions live in [`qsp-vex.json`](qsp-vex.json). Reports are kept as
 build artifacts for 90 days.
 
@@ -93,6 +93,23 @@ make ARCH=x86_64 && scripts/make-image.sh ~/qnx/vms/gateway-x86 x86_64
 # rebuild after changing the image's snippets:
 scripts/build-image.sh ~/qnx/vms/gateway-x86
 ```
+
+## Releases and continuous monitoring
+
+Each release carries, per architecture, the image's SBOM (CycloneDX) with a detached
+signature, the audit report (HTML and JSON) and the boot-test results, made from the CI
+run of the released commit by [`scripts/prepare-release.sh`](scripts/prepare-release.sh).
+Check a release's SBOM with the public key in this repository:
+
+```sh
+openssl dgst -sha256 -verify release-key.pub.pem \
+  -signature sbom-x86_64.cdx.json.sig sbom-x86_64.cdx.json
+```
+
+A vulnerability published after a release is not caught by the release's own CI run, so
+[`rescan.yml`](.github/workflows/rescan.yml) re-scans the latest release's SBOMs every day
+on a GitHub-hosted runner, after checking their signatures. A newly known-exploited
+vulnerability fails the run, and GitHub notifies the maintainers.
 
 ## License
 
