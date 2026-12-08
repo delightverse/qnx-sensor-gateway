@@ -74,7 +74,7 @@ Every push builds the product for x86_64 and aarch64le, creates a fresh hardened
 and audits the image that would ship with the
 [qnx-security-pipeline GitHub Action](https://github.com/delightverse/qnx-security-pipeline)
 (pinned by commit) against [`qsp-policy.toml`](qsp-policy.toml): known-exploited
-vulnerabilities, secrets in the image, or high-severity hardening findings block the
+vulnerabilities, secrets in the image, or hardening findings rated medium or worse block the
 release. Triage decisions live in [`qsp-vex.json`](qsp-vex.json). Reports are kept as
 build artifacts for 90 days.
 
