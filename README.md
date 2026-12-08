@@ -1,5 +1,10 @@
 # qnx-sensor-gateway
 
+> **Demo branch, never merged.** `demo/planted-problems` adds three mistakes a real team
+> could ship (a debug listener on port 9000, built without exploit mitigations, and a
+> password in a configuration file baked into the image) to show qnx-security-pipeline
+> catching them in CI. See the branch's CI run.
+
 A QNX 8.0 sensor gateway, built, boot-tested and audited with
 [qnx-security-pipeline](https://github.com/delightverse/qnx-security-pipeline).
 

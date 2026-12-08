@@ -43,17 +43,25 @@ if (( clean )); then
 fi
 
 out=$repo/out/$arch
-for b in sensord gatewayd; do
+for b in sensord gatewayd diagd; do
   [[ -x $out/$b ]] || die "$out/$b not found: run 'make ARCH=$arch' first"
 done
 
 prepend "$snippets/system_files.custom" "[perms=755] bin/sensord=$out/sensord
-[perms=755] bin/gatewayd=$out/gatewayd"
+[perms=755] bin/gatewayd=$out/gatewayd
+[perms=755] bin/diagd=$out/diagd
+[perms=644] etc/gatewayd.conf = {
+# DEMO: planted problem, a credential baked into the image
+port=8080
+admin_password=Gw-Admin-2026!
+}"
 prepend "$snippets/post_start.custom" 'echo "---> Starting sensord"
 /system/bin/sensord &
 waitfor /dev/sensor/temp 5
 echo "---> Starting gatewayd"
-/system/bin/gatewayd &'
+/system/bin/gatewayd &
+echo "---> Starting diagd"
+/system/bin/diagd &'
 
 echo "Building image in $project ..."
 "$repo/scripts/build-image.sh" "$project" >/dev/null
