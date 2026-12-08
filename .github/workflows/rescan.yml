@@ -1,0 +1,60 @@
+name: rescan
+
+# Keep watching what has shipped: every day, re-scan the latest release's SBOMs against
+# today's vulnerability data. A newly known-exploited vulnerability fails the run, and
+# GitHub notifies the maintainers. Runs on a GitHub-hosted runner: it needs no QNX.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rescan:
+    name: Re-scan release (${{ matrix.arch }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64le]
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: delightverse/qnx-security-pipeline
+          ref: 91edbcce811f4720697af4621dcb759a53414c94
+          path: qsp
+      - name: Install Grype 0.122.1 (checksum pinned)
+        run: |
+          curl -sSfL -o grype.tgz https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_linux_amd64.tar.gz
+          echo "f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538  grype.tgz" | sha256sum -c
+          tar xzf grype.tgz grype && sudo install grype /usr/local/bin/ && rm grype grype.tgz
+      - name: Download the latest release's SBOM and check its signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p rel
+          gh release download --repo "$GITHUB_REPOSITORY" --dir rel --pattern "sbom-$ARCH.cdx.json*"
+          gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName > rel/tag
+          openssl dgst -sha256 -verify release-key.pub.pem \
+            -signature "rel/sbom-$ARCH.cdx.json.sig" "rel/sbom-$ARCH.cdx.json"
+          echo "Re-scanning $(cat rel/tag) ($ARCH)"
+      - name: Re-scan against today's vulnerability data
+        run: |
+          grype "sbom:rel/sbom-$ARCH.cdx.json" -o json > rel/grype.json
+          PYTHONPATH=qsp python3 -m qsp report --sbom "rel/sbom-$ARCH.cdx.json" \
+            --grype rel/grype.json --policy qsp-policy.toml \
+            -o "rel/rescan-$ARCH.html" --json "rel/rescan-$ARCH.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: rescan-${{ matrix.arch }}
+          path: |
+            rel/rescan-${{ matrix.arch }}.html
+            rel/rescan-${{ matrix.arch }}.json
+          if-no-files-found: warn
+          retention-days: 90
