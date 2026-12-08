@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: delightverse/qnx-security-pipeline
-          ref: 9d3195fda6a82a1069c9c05f03f2239d57e0115f
+          ref: 8fde22541a7969ad74379cddf02a7e7214ad6395
           path: qsp
       - name: Build with qcc
         run: |
@@ -59,9 +59,16 @@ jobs:
         run: |
           source "$QNX_SDP/qnxsdp-env.sh"
           if [[ $ARCH == aarch64le ]]; then export QSP_QEMU_TARGET=aarch64 QSP_BOOT_TIMEOUT=900; fi
-          QSP_OUT="$OUT" qsp/scripts/boot-test.sh "$IMAGE" "out/$ARCH/tests/"*
+          # Boot the image built exactly as it ships: hardened by scripts/build-image.sh.
+          QSP_BUILD_CMD="$GITHUB_WORKSPACE/scripts/build-image.sh" QSP_OUT="$OUT" \
+            qsp/scripts/boot-test.sh "$IMAGE" "out/$ARCH/tests/"*
+      - name: Remove the test programs from the image to audit and ship
+        run: |
+          source "$QNX_SDP/qnxsdp-env.sh"
+          qsp/scripts/boot-test.sh --clean "$IMAGE"
+          scripts/build-image.sh "$IMAGE"
       - name: Audit and release gate
-        uses: delightverse/qnx-security-pipeline@9d3195fda6a82a1069c9c05f03f2239d57e0115f
+        uses: delightverse/qnx-security-pipeline@8fde22541a7969ad74379cddf02a7e7214ad6395
         with:
           sdp: ${{ vars.QNX_SDP }}
           image-project: ${{ env.IMAGE }}

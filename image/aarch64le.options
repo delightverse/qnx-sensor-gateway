@@ -1,4 +1,8 @@
 # mkqnximage options for the product image, one per line (read by scripts/make-image.sh).
-# v1: QNX's demo defaults, unchanged.
+# v2: hardened. SSH host keys are created on first boot instead of being baked into the
+# image, and there is no root SSH key login. scripts/build-image.sh also removes the qconn
+# debug agent and SSH root and keyboard-interactive login, which mkqnximage has no option for.
 --type=qemu
+--sshd-pregen=no
+--ssh-ident=none
 --arch=aarch64le

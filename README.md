@@ -6,7 +6,7 @@ A QNX 8.0 sensor gateway, built, boot-tested and audited with
 It is a small but complete QNX product, used to show the pipeline on someone
 else's code and image, the way a team would adopt it.
 
-> Work in progress: stage 4 of 6 (CI with the pipeline's GitHub Action).
+> Work in progress: stage 5 of 6 (hardened image that passes the release gate).
 
 ## What it shows on QNX
 
@@ -14,7 +14,7 @@ else's code and image, the way a team would adopt it.
 |---|---|
 | `sensord` | A **resource manager**: `/dev/sensor/temp` is served by this process, and every `open()` and `read()` arrives as a message. A **periodic timer delivers pulses** to a sampling thread at a **real-time priority** (`SCHED_FIFO`), which also measures how late each pulse arrives |
 | `gatewayd` | Serves the latest reading as JSON over HTTP (port 8080). It reads `/dev/sensor/temp` with plain `open()` and `read()`, which QNX delivers as **messages** to `sensord`: no shared memory or private protocol between the two |
-| Image | Both start at boot from the image's startup snippets |
+| Image | Both start at boot from the image's startup snippets; the image is hardened (see below) |
 
 ```
 $ cat /dev/sensor/temp
@@ -47,10 +47,31 @@ scripts/setup-image.sh ~/qnx/vms/gateway-x86           # add both to an image pr
 For aarch64: `make ARCH=aarch64le`, `scripts/setup-image.sh <project> aarch64le`, and
 `QSP_QEMU_TARGET=aarch64` for the boot test.
 
+## Hardening
+
+QNX's demo image is made for development, so the first build of this product failed its
+release gate: SSH host keys baked into the image, the `qconn` debug agent started at boot
+and listening on the network, and SSH root login allowed. The image is now hardened:
+
+| Finding (qnx-security-pipeline) | Fix |
+|---|---|
+| 2 private keys in the image | `--sshd-pregen=no` in [`image/<arch>.options`](image): keys are created on first boot |
+| `qconn` started at boot (QSP-H001, high) | removed by [`scripts/build-image.sh`](scripts/build-image.sh) |
+| SSH allows root login (QSP-H002, high) | `PermitRootLogin no`, by `build-image.sh` |
+| SSH accepts passwords (QSP-H003, medium) | `KbdInteractiveAuthentication no` (with `UsePAM yes`, keyboard-interactive still took passwords), by `build-image.sh` |
+
+`mkqnximage` reads its templates from the SDP and has no options for the last three, so
+`build-image.sh` edits the files it generates and builds again from them. It fails unless
+every edit took effect, and every build of the image goes through it. The boot test
+[`hardening_test`](tests/qnx/hardening_test.c) checks the result on the running system:
+nothing answers on qconn's port, and sshd's configuration refuses root and keyboard-interactive
+login.
+
 ## Continuous integration
 
-Every push builds the product for x86_64 and aarch64le, creates a fresh image from
-[`image/<arch>.options`](image), boot-tests it on QNX in QEMU, and audits it with the
+Every push builds the product for x86_64 and aarch64le, creates a fresh hardened image from
+[`image/<arch>.options`](image), boot-tests it on QNX in QEMU, removes the test programs,
+and audits the image that would ship with the
 [qnx-security-pipeline GitHub Action](https://github.com/delightverse/qnx-security-pipeline)
 (pinned by commit) against [`qsp-policy.toml`](qsp-policy.toml): known-exploited
 vulnerabilities, secrets in the image, or high-severity hardening findings block the
@@ -64,6 +85,8 @@ To build an image locally the same way:
 
 ```sh
 make ARCH=x86_64 && scripts/make-image.sh ~/qnx/vms/gateway-x86 x86_64
+# rebuild after changing the image's snippets:
+scripts/build-image.sh ~/qnx/vms/gateway-x86
 ```
 
 ## License

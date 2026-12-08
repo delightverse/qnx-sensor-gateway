@@ -56,5 +56,5 @@ echo "---> Starting gatewayd"
 /system/bin/gatewayd &'
 
 echo "Building image in $project ..."
-(cd "$project" && mkqnximage --build >/dev/null)
+"$repo/scripts/build-image.sh" "$project" >/dev/null
 echo "Image ready: sensord (/dev/sensor/temp) and gatewayd (port 8080) start at boot."
